@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-ink-900: #17231f;
+  --color-ink-600: #52615b;
+  --color-line: #dce3df;
+  --color-canvas: #f3f6f4;
+  --color-pine-100: #d5e5de;
+  --color-pine-700: #17694f;
+  --color-pine-800: #18503e;
+  --color-pine-900: #133d30;
+  --color-pine-950: #0e2c23;
+  --color-tag-50: #fff8e1;
+  --color-tag-300: #e9c65c;
+}
+
+@layer base {
+  body { @apply bg-canvas text-ink-900 antialiased; }
+  :focus-visible { outline: 3px solid var(--color-tag-300); outline-offset: 2px; }
+  button, summary { cursor: pointer; }
+}
+
+@layer components {
+  .panel { @apply rounded-xl border border-line bg-white; }
+  .control { @apply min-h-11 w-full rounded-lg border border-[#8b9a93] bg-white px-3 py-2 text-base; }
+  .control[aria-invalid="true"] { @apply border-red-700; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-[15px] font-semibold whitespace-nowrap; }
+  .btn[aria-disabled="true"] { @apply opacity-60; }
+  .btn-primary { @apply bg-pine-700 text-white hover:bg-pine-800; }
+  .btn-quiet { @apply border border-[#8b9a93] bg-white hover:bg-canvas; }
+  .btn-danger { @apply border border-red-700 bg-white text-red-700 hover:bg-red-50; }
+  .code-tag { @apply inline-flex items-center gap-1.5 rounded-r-md rounded-l-sm border border-tag-300 bg-tag-50 px-2 py-0.5 text-sm font-bold whitespace-nowrap tabular-nums; }
+  .code-tag::before { content: ""; @apply size-1.5 rounded-full border border-ink-600 bg-white; }
+}
