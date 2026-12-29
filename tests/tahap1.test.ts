@@ -1,41 +1,23 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
 import { can, type Actor } from "@/lib/permissions";
 import { listActivity } from "@/services/activity";
 import { changePassword, login, userFromToken } from "@/services/auth";
 import { createItem, getItem, listItems, setItemArchived, updateItem } from "@/services/items";
 import { createCategory, createType, listCategories, saveWarehouse, setCategoryArchived } from "@/services/master";
 import { createUser, listUsers, resetPassword, updateUser } from "@/services/users";
+import { PASSWORD, reset } from "./helper";
 
 const actors = {} as Record<Role, Actor>;
 let typeId: number;
 let categoryId: number;
-let hash: string;
-const PASSWORD = "sandi-uji-lokal";
 const item = (over = {}) => ({
   name: "Mobil", tracking: "ASET", unit: "unit", minStock: "0", typeId: String(typeId), entryYear: "2026", ...over,
 });
 
-beforeAll(async () => {
-  hash = await hashPassword(PASSWORD);
-});
 beforeEach(async () => {
-  const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT DATABASE() AS name`;
-  if (!name.endsWith("_test")) throw new Error("Tes hanya boleh berjalan di database uji.");
-  await db.activityLog.deleteMany();
-  await db.item.deleteMany();
-  await db.itemSequence.deleteMany();
-  await db.itemType.deleteMany();
-  await db.category.deleteMany();
-  await db.warehouse.deleteMany();
-  await db.user.deleteMany();
-  for (const role of Object.values(Role)) {
-    actors[role] = await db.user.create({
-      data: { name: role, email: `${role.toLowerCase()}@uji.test`, role, passwordHash: hash, mustChangePassword: false },
-    });
-  }
+  Object.assign(actors, await reset());
   const c = await db.category.create({
     data: { code: "C", name: "Kendaraan", types: { create: { number: 1, name: "Umum" } } },
     include: { types: true },

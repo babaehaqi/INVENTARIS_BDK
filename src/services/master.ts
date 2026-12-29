@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { AppError, parse, uniqueOr } from "@/lib/errors";
 import { assertCan, type Actor } from "@/lib/permissions";
 import { int, optionalText, text } from "./fields";
+import { assertNoStock } from "./stock";
 
 const categoryFields = z.object({ name: text("Nama kategori", 100), description: optionalText("Keterangan", 500) });
 const categoryCreate = categoryFields.extend({
@@ -133,10 +134,17 @@ export async function saveWarehouse(actor: Actor, id: number | null, input: unkn
 export async function setWarehouseArchived(actor: Actor, id: number, archived: boolean) {
   assertCan(actor, "master.kelola");
   await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM Warehouse WHERE id = ${id} FOR UPDATE`;
     const row = await tx.warehouse.findUnique({ where: { id } });
     if (!row) throw new AppError("Gudang tidak ditemukan.");
     if (!!row.archivedAt === archived) return;
+    if (archived) await assertNoStock(tx, { warehouseId: id }, "Gudang");
     await tx.warehouse.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
     await audit(tx, actor, archived ? "ARSIPKAN" : "PULIHKAN", "Gudang", { id, label: `${row.code} ${row.name}` });
   });
+}
+
+export async function warehouseOptions(actor: Actor) {
+  assertCan(actor, "stok.kelola");
+  return db.warehouse.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { code: "asc" } });
 }

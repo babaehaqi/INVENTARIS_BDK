@@ -19,6 +19,13 @@ const RULES = {
   "barang.kelola": ["INVENTARIS", "SEKRETARIAT"],
   "master.lihat": ["ADMIN", "PIMPINAN", "INVENTARIS", "SEKRETARIAT", "BENDAHARA"],
   "master.kelola": ["INVENTARIS", "SEKRETARIAT"],
+  "donasi.input": ["RELAWAN", "INVENTARIS", "SEKRETARIAT"],
+  "donasi.lihat": ["ADMIN", "PIMPINAN", "INVENTARIS", "SEKRETARIAT", "BENDAHARA", "RELAWAN"],
+  "donasi.lihatSemua": ["ADMIN", "PIMPINAN", "INVENTARIS", "SEKRETARIAT", "BENDAHARA"],
+  "donasi.verifikasi": ["BENDAHARA"],
+  "stok.lihat": ["ADMIN", "PIMPINAN", "INVENTARIS", "SEKRETARIAT", "BENDAHARA"],
+  "stok.kelola": ["INVENTARIS", "SEKRETARIAT"],
+  "keluar.setujui": ["PIMPINAN"],
   "pengguna.kelola": ["ADMIN"],
   "aktivitas.lihat": ["ADMIN", "PIMPINAN", "INVENTARIS", "SEKRETARIAT"],
 } satisfies Record<string, Role[]>;

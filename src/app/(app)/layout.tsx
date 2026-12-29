@@ -8,6 +8,10 @@ import { requireUser } from "@/lib/session";
 const LINKS: (NavLink & { permission: Permission })[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", permission: "barang.lihat" },
   { href: "/barang", label: "Data barang", icon: "barang", permission: "barang.lihat" },
+  { href: "/donasi", label: "Donasi", icon: "donasi", permission: "donasi.lihat" },
+  { href: "/penerimaan", label: "Penerimaan", icon: "penerimaan", permission: "stok.lihat" },
+  { href: "/pengeluaran", label: "Pengeluaran", icon: "pengeluaran", permission: "stok.lihat" },
+  { href: "/peminjaman", label: "Peminjaman", icon: "peminjaman", permission: "stok.lihat" },
   { href: "/kategori", label: "Kategori", icon: "kategori", permission: "master.lihat" },
   { href: "/gudang", label: "Gudang", icon: "gudang", permission: "master.lihat" },
   { href: "/pengguna", label: "Pengguna", icon: "pengguna", permission: "pengguna.kelola" },

@@ -24,19 +24,25 @@ enum Tracking {
 }
 
 model User {
-  id                 Int           @id @default(autoincrement())
-  name               String        @db.VarChar(100)
-  email              String        @unique @db.VarChar(190)
-  passwordHash       String        @db.VarChar(255)
+  id                 Int             @id @default(autoincrement())
+  name               String          @db.VarChar(100)
+  email              String          @unique @db.VarChar(190)
+  passwordHash       String          @db.VarChar(255)
   role               Role
-  active             Boolean       @default(true)
-  mustChangePassword Boolean       @default(true)
-  failedLogins       Int           @default(0)
+  active             Boolean         @default(true)
+  mustChangePassword Boolean         @default(true)
+  failedLogins       Int             @default(0)
   lockedUntil        DateTime?
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
   sessions           Session[]
   logs               ActivityLog[]
+  donations          Donation[]      @relation("DonationCreator")
+  verifiedDonations  Donation[]      @relation("DonationVerifier")
+  receipts           Receipt[]
+  movements          StockMovement[]
+  outgoings          Outgoing[]      @relation("OutgoingCreator")
+  decidedOutgoings   Outgoing[]      @relation("OutgoingDecider")
 }
 
 model Session {
@@ -74,39 +80,46 @@ model ItemType {
 }
 
 model Warehouse {
-  id         Int       @id @default(autoincrement())
-  code       String    @unique @db.VarChar(10)
-  name       String    @db.VarChar(100)
-  address    String?   @db.VarChar(500)
+  id         Int        @id @default(autoincrement())
+  code       String     @unique @db.VarChar(10)
+  name       String     @db.VarChar(100)
+  address    String?    @db.VarChar(500)
   archivedAt DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  receipts   Receipt[]
+  lots       StockLot[]
+  outgoings  Outgoing[]
 }
 
 model Item {
-  id           Int       @id @default(autoincrement())
+  id           Int             @id @default(autoincrement())
   /// Contoh: C1-2026-001. Tidak berubah karena tercetak di label.
-  code         String    @unique @db.VarChar(20)
-  name         String    @db.VarChar(150)
+  code         String          @unique @db.VarChar(20)
+  name         String          @db.VarChar(150)
   categoryId   Int
   typeId       Int
   entryYear    Int
   tracking     Tracking
-  unit         String    @db.VarChar(30)
-  brand        String?   @db.VarChar(100)
-  minStock     Int       @default(0)
-  tracksExpiry Boolean   @default(false)
-  description  String?   @db.VarChar(1000)
+  unit         String          @db.VarChar(30)
+  brand        String?         @db.VarChar(100)
+  minStock     Int             @default(0)
+  tracksExpiry Boolean         @default(false)
+  description  String?         @db.VarChar(1000)
   archivedAt   DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  category     Category  @relation(fields: [categoryId], references: [id])
-  type         ItemType  @relation(fields: [typeId], references: [id])
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  category     Category        @relation(fields: [categoryId], references: [id])
+  type         ItemType        @relation(fields: [typeId], references: [id])
+  receipts     Receipt[]
+  lots         StockLot[]
+  movements    StockMovement[]
+  outgoings    Outgoing[]
 
   @@index([name])
 }
 
-/// Nomor urut terakhir per awalan kode, supaya kode tidak pernah kembar.
+/// Nomor urut terakhir per awalan (kode barang, unit, dan dokumen), supaya tidak pernah kembar.
 model ItemSequence {
   prefix String @id @db.VarChar(20)
   last   Int
@@ -125,4 +138,236 @@ model ActivityLog {
 
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+enum Condition {
+  BAIK
+  RUSAK
+}
+
+/// Memisahkan stok operasional, donasi, dan kebutuhan event.
+enum Allocation {
+  UMUM
+  DONASI
+  EVENT
+}
+
+enum DonationStatus {
+  MENUNGGU
+  DISETUJUI
+  DITOLAK
+  SELESAI
+}
+
+model Donation {
+  id           Int            @id @default(autoincrement())
+  number       String         @unique @db.VarChar(20)
+  donorName    String         @db.VarChar(150)
+  donorPhone   String?        @db.VarChar(30)
+  arrivedAt    DateTime       @db.Date
+  note         String?        @db.VarChar(1000)
+  status       DonationStatus @default(MENUNGGU)
+  /// Naik setiap kali isi berubah, agar bendahara tidak menyetujui versi yang belum dilihat.
+  version      Int            @default(1)
+  rejectReason String?        @db.VarChar(500)
+  createdById  Int
+  verifiedById Int?
+  verifiedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  createdBy    User           @relation("DonationCreator", fields: [createdById], references: [id])
+  verifiedBy   User?          @relation("DonationVerifier", fields: [verifiedById], references: [id])
+  lines        DonationLine[]
+  attachments  Attachment[]
+
+  @@index([status])
+}
+
+model DonationLine {
+  id             Int       @id @default(autoincrement())
+  donationId     Int
+  name           String    @db.VarChar(150)
+  quantity       Int
+  unit           String    @db.VarChar(30)
+  condition      Condition
+  expiresAt      DateTime? @db.Date
+  /// Terisi jika barang tidak jadi masuk gudang saat pemeriksaan fisik.
+  declinedReason String?   @db.VarChar(500)
+  donation       Donation  @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  receipt        Receipt?
+}
+
+enum ReceiptSource {
+  DONASI
+  PEMBELIAN
+  SALDO_AWAL
+  LAINNYA
+}
+
+model Receipt {
+  id             Int           @id @default(autoincrement())
+  number         String        @unique @db.VarChar(20)
+  source         ReceiptSource
+  sourceName     String?       @db.VarChar(150)
+  donationLineId Int?          @unique
+  itemId         Int
+  warehouseId    Int
+  quantity       Int
+  allocation     Allocation
+  condition      Condition
+  receivedAt     DateTime      @db.Date
+  expiresAt      DateTime?     @db.Date
+  note           String?       @db.VarChar(1000)
+  createdById    Int
+  createdAt      DateTime      @default(now())
+  donationLine   DonationLine? @relation(fields: [donationLineId], references: [id])
+  item           Item          @relation(fields: [itemId], references: [id])
+  warehouse      Warehouse     @relation(fields: [warehouseId], references: [id])
+  createdBy      User          @relation(fields: [createdById], references: [id])
+  lots           StockLot[]
+  attachments    Attachment[]
+
+  @@index([receivedAt])
+}
+
+/// Satu kelompok stok dari satu penerimaan. Untuk aset, satu lot adalah satu unit.
+model StockLot {
+  id           Int             @id @default(autoincrement())
+  itemId       Int
+  warehouseId  Int
+  receiptId    Int
+  allocation   Allocation
+  condition    Condition
+  expiresAt    DateTime?       @db.Date
+  /// Jumlah yang secara fisik ada di gudang (tidak termasuk yang dipinjam).
+  onHand       Int
+  unitCode     String?         @unique @db.VarChar(30)
+  serialNumber String?         @db.VarChar(100)
+  createdAt    DateTime        @default(now())
+  item         Item            @relation(fields: [itemId], references: [id])
+  warehouse    Warehouse       @relation(fields: [warehouseId], references: [id])
+  receipt      Receipt         @relation(fields: [receiptId], references: [id])
+  movements    StockMovement[]
+  outgoingLots OutgoingLot[]
+
+  @@unique([itemId, serialNumber])
+  @@index([itemId, warehouseId, allocation])
+  @@index([expiresAt])
+}
+
+enum MovementType {
+  MASUK
+  KELUAR
+  PINJAM
+  KEMBALI
+  HILANG
+}
+
+/// Buku besar stok: hanya ditambah, tidak pernah diubah. Jumlah semua baris sebuah lot = onHand.
+model StockMovement {
+  id         Int          @id @default(autoincrement())
+  type       MovementType
+  itemId     Int
+  lotId      Int
+  quantity   Int
+  /// Stok fisik lot setelah perubahan ini.
+  balance    Int
+  reason     String       @db.VarChar(300)
+  outgoingId Int?
+  userId     Int
+  createdAt  DateTime     @default(now())
+  item       Item         @relation(fields: [itemId], references: [id])
+  lot        StockLot     @relation(fields: [lotId], references: [id])
+  outgoing   Outgoing?    @relation(fields: [outgoingId], references: [id])
+  user       User         @relation(fields: [userId], references: [id])
+
+  @@index([itemId, id])
+}
+
+enum OutgoingKind {
+  KELUAR
+  PINJAM
+}
+
+enum OutgoingStatus {
+  DIAJUKAN
+  DISETUJUI
+  DITOLAK
+  DIBATALKAN
+  /// Khusus peminjaman; "terlambat" dihitung dari dueDate, tidak disimpan.
+  DIPINJAM
+  /// Barang keluar sudah diserahkan, atau pinjaman sudah selesai dikembalikan.
+  SELESAI
+}
+
+/// Pengeluaran dan peminjaman memakai alur persetujuan yang sama.
+model Outgoing {
+  id              Int             @id @default(autoincrement())
+  number          String          @unique @db.VarChar(20)
+  kind            OutgoingKind
+  status          OutgoingStatus  @default(DIAJUKAN)
+  itemId          Int
+  warehouseId     Int
+  allocation      Allocation
+  quantity        Int
+  /// Penerima barang atau peminjam.
+  personName      String          @db.VarChar(150)
+  personPhone     String?         @db.VarChar(30)
+  personPosition  String?         @db.VarChar(100)
+  institution     String?         @db.VarChar(150)
+  /// Hubungan peminjam dengan yayasan.
+  relation        String?         @db.VarChar(200)
+  purpose         String          @db.VarChar(500)
+  startDate       DateTime        @db.Date
+  dueDate         DateTime?       @db.Date
+  note            String?         @db.VarChar(1000)
+  decisionNote    String?         @db.VarChar(500)
+  conditionBefore String?         @db.VarChar(500)
+  conditionAfter  String?         @db.VarChar(1000)
+  createdById     Int
+  decidedById     Int?
+  decidedAt       DateTime?
+  handedAt        DateTime?
+  returnedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  item            Item            @relation(fields: [itemId], references: [id])
+  warehouse       Warehouse       @relation(fields: [warehouseId], references: [id])
+  createdBy       User            @relation("OutgoingCreator", fields: [createdById], references: [id])
+  decidedBy       User?           @relation("OutgoingDecider", fields: [decidedById], references: [id])
+  lots            OutgoingLot[]
+  movements       StockMovement[]
+
+  @@index([kind, status])
+}
+
+model OutgoingLot {
+  id              Int      @id @default(autoincrement())
+  outgoingId      Int
+  lotId           Int
+  quantity        Int
+  returnedGood    Int      @default(0)
+  returnedDamaged Int      @default(0)
+  lost            Int      @default(0)
+  outgoing        Outgoing @relation(fields: [outgoingId], references: [id])
+  lot             StockLot @relation(fields: [lotId], references: [id])
+
+  @@unique([outgoingId, lotId])
+}
+
+enum AttachmentKind {
+  FOTO
+  STRUK
+}
+
+model Attachment {
+  id         Int            @id @default(autoincrement())
+  kind       AttachmentKind
+  file       String         @unique @db.VarChar(80)
+  mime       String         @db.VarChar(40)
+  donationId Int?
+  receiptId  Int?
+  createdAt  DateTime       @default(now())
+  donation   Donation?      @relation(fields: [donationId], references: [id])
+  receipt    Receipt?       @relation(fields: [receiptId], references: [id])
 }

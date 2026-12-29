@@ -52,7 +52,7 @@ export default async function ItemsPage({ searchParams }: PageProps<"/barang">) 
                 <th className="px-5 py-3 font-semibold">Barang</th>
                 <th className="hidden px-3 py-3 font-semibold md:table-cell">Kategori</th>
                 <th className="hidden px-3 py-3 font-semibold lg:table-cell">Pencatatan</th>
-                <th className="hidden px-5 py-3 font-semibold sm:table-cell">Satuan</th>
+                <th className="px-5 py-3 text-right font-semibold">Tersedia</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -64,7 +64,7 @@ export default async function ItemsPage({ searchParams }: PageProps<"/barang">) 
                   </td>
                   <td className="hidden px-3 py-3 md:table-cell">{i.category.name}<div className="text-sm text-ink-600">{i.type.name}</div></td>
                   <td className="hidden px-3 py-3 lg:table-cell">{TRACKING_LABEL[i.tracking]}</td>
-                  <td className="hidden px-5 py-3 sm:table-cell">{i.unit}</td>
+                  <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums"><strong className="font-semibold">{i.available.toLocaleString("id-ID")}</strong> {i.unit}</td>
                 </tr>
               ))}
             </tbody>

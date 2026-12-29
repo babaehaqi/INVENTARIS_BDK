@@ -29,6 +29,16 @@ Migrasi database uji (PowerShell):
 $env:DATABASE_URL="mysql://root@127.0.0.1:3306/inventaris_test"; npm run db:migrate; Remove-Item Env:DATABASE_URL
 ```
 
+## Alur stok
+
+- Donasi: relawan menginput, bendahara memverifikasi, inventaris atau sekretariat menerima ke gudang.
+- Pengeluaran dan peminjaman: inventaris atau sekretariat mengajukan, pimpinan menyetujui, lalu barang diserahkan.
+- Stok hanya berubah lewat `move()` di `src/services/stock.ts`, yang sekaligus menulis riwayat stok.
+
+## Cadangan data
+
+Cadangkan database `inventaris` **dan** folder `storage/uploads` (foto dan struk).
+
 ## Struktur
 
 - `prisma/schema.prisma`: struktur database

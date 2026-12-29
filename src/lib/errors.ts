@@ -14,7 +14,7 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   const fields: Record<string, string> = {};
-  for (const issue of result.error.issues) fields[String(issue.path[0])] ??= issue.message;
+  for (const issue of result.error.issues) fields[issue.path.join(".")] ??= issue.message;
   throw new AppError("Periksa lagi isian yang ditandai.", fields);
 }
 

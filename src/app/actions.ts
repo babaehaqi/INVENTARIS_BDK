@@ -7,11 +7,27 @@ import type { FormState } from "@/lib/form-state";
 import { positiveInt } from "@/lib/format";
 import { clearSessionCookie, currentUser, requireUser, sessionToken, setSessionCookie } from "@/lib/session";
 import * as auth from "@/services/auth";
+import * as donations from "@/services/donations";
 import * as items from "@/services/items";
 import * as master from "@/services/master";
+import * as outgoing from "@/services/outgoing";
+import * as receipts from "@/services/receipts";
 import * as users from "@/services/users";
 
 const read = (form: FormData) => Object.fromEntries(form);
+
+const uploads = (form: FormData) => ({ foto: form.get("foto"), struk: form.get("struk") });
+
+/** Mengubah isian "lines.0.name", "lines.0.unit", ... menjadi daftar objek. */
+function readList(form: FormData, group: string) {
+  const rows: Record<string, FormDataEntryValue>[] = [];
+  for (const [key, value] of form) {
+    const [head, index, field] = key.split(".");
+    if (head !== group || !field || !/^\d{1,3}$/.test(index)) continue;
+    (rows[Number(index)] ??= {})[field] = value;
+  }
+  return Array.from(rows, (r) => r ?? {});
+}
 
 function safeId(value: unknown) {
   const id = positiveInt(value);
@@ -126,4 +142,66 @@ export async function updateUserAction(id: number, _: FormState, form: FormData)
 export async function resetPasswordAction(id: number, _: FormState): Promise<FormState> {
   const user = await requireUser();
   return run(async () => ({ secret: await users.resetPassword(user, safeId(id)) }), "Kata sandi direset.");
+}
+
+export async function saveDonationAction(id: number | null, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const input = { ...read(form), lines: readList(form, "lines") };
+  let target = id;
+  const state = await run(async () => {
+    if (id === null) target = (await donations.createDonation(user, input, uploads(form))).id;
+    else await donations.updateDonation(user, safeId(id), input, uploads(form));
+  });
+  if (state.ok) redirect(`/donasi/${target}`);
+  return state;
+}
+
+export async function verifyDonationAction(id: number, version: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => donations.verifyDonation(user, safeId(id), { ...read(form), version }), "Keputusan tersimpan.");
+}
+
+export async function declineLineAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => donations.declineLine(user, safeId(id), read(form)));
+}
+
+export async function createReceiptAction(lineId: number | null, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  let id = 0;
+  const state = await run(async () => {
+    id = (await receipts.createReceipt(user, read(form), uploads(form), lineId === null ? undefined : safeId(lineId))).id;
+  });
+  if (state.ok) redirect(`/penerimaan/${id}`);
+  return state;
+}
+
+export async function createOutgoingAction(loan: boolean, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  let id = 0;
+  const state = await run(async () => {
+    id = (await outgoing.createOutgoing(user, loan === true ? "PINJAM" : "KELUAR", read(form))).id;
+  });
+  if (state.ok) redirect(`/${loan ? "peminjaman" : "pengeluaran"}/${id}`);
+  return state;
+}
+
+export async function decideOutgoingAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => outgoing.decideOutgoing(user, safeId(id), read(form)), "Keputusan tersimpan.");
+}
+
+export async function cancelOutgoingAction(id: number, _: FormState): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => outgoing.cancelOutgoing(user, safeId(id)), "Permintaan dibatalkan.");
+}
+
+export async function handOverAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => outgoing.handOver(user, safeId(id), { ...read(form), lotIds: form.getAll("lotIds") }), "Penyerahan tercatat.");
+}
+
+export async function returnLoanAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => outgoing.returnLoan(user, safeId(id), { ...read(form), entries: readList(form, "entries") }), "Pengembalian tercatat.");
 }

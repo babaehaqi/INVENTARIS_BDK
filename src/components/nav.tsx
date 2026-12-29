@@ -1,11 +1,11 @@
 "use client";
 
-import { Boxes, History, LayoutDashboard, Menu, Tags, Users, Warehouse, X } from "lucide-react";
+import { Boxes, Gift, Handshake, History, LayoutDashboard, Menu, PackageMinus, PackagePlus, Tags, Users, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
-const ICONS = { dashboard: LayoutDashboard, barang: Boxes, kategori: Tags, gudang: Warehouse, pengguna: Users, aktivitas: History };
+const ICONS = { dashboard: LayoutDashboard, barang: Boxes, kategori: Tags, gudang: Warehouse, pengguna: Users, aktivitas: History, donasi: Gift, penerimaan: PackagePlus, pengeluaran: PackageMinus, peminjaman: Handshake };
 export type NavLink = { href: string; label: string; icon: keyof typeof ICONS };
 
 export function Nav({ links, footer }: { links: NavLink[]; footer: ReactNode }) {
@@ -19,7 +19,7 @@ export function Nav({ links, footer }: { links: NavLink[]; footer: ReactNode }) 
           {open ? <X /> : <Menu />}
         </button>
       </div>
-      <div id="menu" className={`${open ? "flex" : "hidden"} flex-1 flex-col justify-between gap-6 px-3 pb-4 lg:flex`}>
+      <div id="menu" className={`${open ? "flex" : "hidden"} flex-1 flex-col justify-between gap-6 overflow-y-auto px-3 pb-4 lg:flex`}>
         <nav aria-label="Menu utama" className="space-y-1">
           {links.map(({ href, label, icon }) => {
             const Icon = ICONS[icon];

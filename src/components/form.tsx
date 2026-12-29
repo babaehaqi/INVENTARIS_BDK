@@ -36,7 +36,7 @@ export function ActionForm({
         onSubmit={(e) => {
           e.preventDefault();
           if (pending || (question && !window.confirm(question))) return;
-          const data = new FormData(e.currentTarget);
+          const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
           startTransition(() => dispatch(data));
         }}
         className={className}
@@ -90,10 +90,40 @@ export function Check({ label, ...rest }: { label: string } & ComponentProps<"in
     </label>
   );
 }
-export function Submit({ children, variant = "primary" }: { children: ReactNode; variant?: "primary" | "quiet" | "danger" }) {
+/** Mengecilkan foto di perangkat agar unggahan dari HP tetap cepat. */
+async function shrink(input: HTMLInputElement) {
+  const file = input.files?.[0];
+  if (!file?.type.startsWith("image/") || file.size < 800_000) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    if (!blob || blob.size >= file.size || input.files?.[0] !== file) return;
+    const list = new DataTransfer();
+    list.items.add(new File([blob], "foto.jpg", { type: "image/jpeg" }));
+    input.files = list.files;
+  } catch {
+    // Biarkan file asli; server tetap memeriksa jenis dan ukurannya.
+  }
+}
+export function FileField({ pdf, hint, ...rest }: Base & { pdf?: boolean }) {
+  return (
+    <Field {...rest} type="file" accept={`image/jpeg,image/png,image/webp${pdf ? ",application/pdf" : ""}`}
+      onChange={(e) => shrink(e.currentTarget)} hint={hint ?? "Maksimal 5 MB."} />
+  );
+}
+export function ErrorText({ name }: { name: string }) {
+  const error = useContext(Context).state.errors?.[name];
+  return error ? <p className="text-sm text-red-700">{error}</p> : null;
+}
+export function Submit({ children, variant = "primary", ...rest }: { children: ReactNode; variant?: "primary" | "quiet" | "danger" } & Pick<ComponentProps<"button">, "name" | "value">) {
   const { pending } = useContext(Context);
   return (
-    <button type="submit" aria-disabled={pending} className={`btn btn-${variant}`}>
+    <button type="submit" {...rest} aria-disabled={pending} className={`btn btn-${variant}`}>
       {pending ? "Memproses…" : children}
     </button>
   );

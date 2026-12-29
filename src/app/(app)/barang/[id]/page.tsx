@@ -9,6 +9,8 @@ import { can } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { entityHistory } from "@/services/activity";
 import { getItem } from "@/services/items";
+import { stockSummary } from "@/services/stock";
+import { StockPanel } from "./stock-panel";
 
 export const metadata: Metadata = { title: "Detail barang" };
 
@@ -19,6 +21,14 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
   if (!item) notFound();
   const history = can(user, "aktivitas.lihat") ? await entityHistory(user, "Barang", item.id) : null;
   const manage = can(user, "barang.kelola");
+  const stock = await stockSummary(user, item.id);
+  const figures = [
+    ["Tersedia", stock.available],
+    ["Dipinjam", stock.borrowed],
+    ["Dipesan", stock.reserved],
+    ["Rusak atau kedaluwarsa", stock.unusable],
+    ["Total milik yayasan", stock.total],
+  ] as const;
   const rows = [
     ["Kategori", `${item.category.code} · ${item.category.name}`],
     ["Tipe", `${item.type.number} · ${item.type.name}`],
@@ -37,6 +47,12 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
         {manage && !item.archivedAt && <Link href={`/barang/${item.id}/ubah`} className="btn btn-primary">Ubah</Link>}
       </PageHeader>
       {item.archivedAt && <p className="mb-4 rounded-lg border border-tag-300 bg-tag-50 px-4 py-3">Barang ini diarsipkan pada {formatDateTime(item.archivedAt)}.</p>}
+      <dl className="panel mb-6 flex flex-wrap gap-x-10 gap-y-3 px-5 py-4">
+        {figures.map(([k, v], i) => (
+          <div key={k}><dt className="text-sm text-ink-600">{k}</dt><dd className={`font-bold tabular-nums ${i ? "text-xl" : "text-xl text-pine-700"}`}>{v.toLocaleString("id-ID")} <span className="text-sm font-medium">{item.unit}</span></dd></div>
+        ))}
+      </dl>
+      {can(user, "stok.lihat") && <StockPanel user={user} itemId={item.id} unit={item.unit} />}
       <div className={`grid items-start gap-6 ${history ? "lg:grid-cols-[3fr_2fr]" : ""}`}>
         <section className="panel p-5 sm:p-6">
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
