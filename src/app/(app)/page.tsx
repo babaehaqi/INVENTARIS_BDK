@@ -11,9 +11,9 @@ export default async function DashboardPage() {
   const user = await requireUser();
   const [data, tasks, expiring] = await Promise.all([dashboard(user), pendingTasks(user), can(user, "stok.lihat") ? expiringLots(user) : []]);
   const stats = [
-    ["Data aset", data.assets],
-    ["Data barang habis pakai", data.consumables],
-    ["Gudang aktif", data.warehouses],
+    ["Unit aset", data.assets],
+    ["Unit sedang dipinjam", data.borrowed],
+    ["Jenis barang habis pakai", data.consumables],
   ] as const;
   return (
     <>
@@ -40,13 +40,13 @@ export default async function DashboardPage() {
       </dl>
       <div className={`mt-6 grid items-start gap-6 ${data.recent ? "lg:grid-cols-2" : ""}`}>
         <section className="panel">
-          <h2 className="border-b border-line px-5 py-4 text-lg font-bold">Barang per kategori</h2>
+          <h2 className="border-b border-line px-5 py-4 text-lg font-bold">Aset per klasifikasi</h2>
           <ul className="divide-y divide-line">
             {data.categories.map((c) => (
               <li key={c.id}>
-                <Link href={`/barang?kategori=${c.id}`} className="flex min-h-12 items-center gap-3 px-5 hover:bg-canvas">
+                <Link href={`/barang?kelompok=${c.code}`} className="flex min-h-12 items-center gap-3 px-5 hover:bg-canvas">
                   <CodeTag>{c.code}</CodeTag><span className="flex-1">{c.name}</span>
-                  <span className="font-semibold tabular-nums">{c._count.items}</span>
+                  <span className="font-semibold tabular-nums">{c.units.toLocaleString("id-ID")} unit</span>
                 </Link>
               </li>
             ))}

@@ -30,7 +30,7 @@ export async function OutgoingDetail({ kind, rawId }: { kind: OutgoingKind; rawI
         <section className="panel p-5 sm:p-6">
           <Details rows={[
             ["Status", <Status key="s" value={isLate(o) ? "TERLAMBAT" : o.status} labels={OUTGOING_STATUS} />],
-            ["Barang", <Link key="b" href={`/barang/${o.item.id}`} className="text-pine-700 underline underline-offset-4">{o.item.code}</Link>],
+            ["Barang", <Link key="b" href={`/barang/${o.item.id}`} className="text-pine-700 underline underline-offset-4">{o.item.name}</Link>],
             ["Diambil dari", `${o.warehouse.name}, ${ALLOCATION_LABEL[o.allocation]}`],
             [loan ? "Keperluan" : "Tujuan penggunaan", o.purpose],
             [loan ? "Tanggal pinjam" : "Tanggal keluar", formatDate(o.startDate)],
@@ -76,7 +76,7 @@ export async function OutgoingDetail({ kind, rawId }: { kind: OutgoingKind; rawI
                   <fieldset>
                     <legend className="text-sm font-semibold">Pilih {o.quantity} unit</legend>
                     {options.units.map((u) => (
-                      <label key={u.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" name="lotIds" value={u.id} className="size-5 accent-pine-700" />{u.unitCode}{u.serialNumber && ` · ${u.serialNumber}`}</label>
+                      <label key={u.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" name="lotIds" value={u.id} className="size-5 accent-pine-700" />{u.unitCode}{u.label && ` · ${u.label}`}{u.serialNumber && ` · ${u.serialNumber}`}</label>
                     ))}
                     <ErrorText name="lotIds" />
                   </fieldset>

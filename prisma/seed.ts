@@ -1,8 +1,7 @@
 import "dotenv/config";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
-
-const CATEGORIES = ["Tanah", "Bangunan", "Kendaraan", "Kantor", "Logistik", "Multimedia"];
+import { seedMaster } from "./master-data";
 
 /** Aman dijalankan ulang: data yang sudah ada tidak ditimpa. */
 async function main() {
@@ -15,16 +14,7 @@ async function main() {
     });
     console.log(`Akun admin dibuat: ${email}`);
   }
-  if (!(await db.category.count())) {
-    for (const [i, name] of CATEGORIES.entries()) {
-      await db.category.create({
-        data: { code: String.fromCharCode(65 + i), name, types: { create: { number: 1, name: "Umum" } } },
-      });
-    }
-  }
-  if (!(await db.warehouse.count())) {
-    await db.warehouse.createMany({ data: [1, 2, 3].map((n) => ({ code: `G${n}`, name: `Gudang ${n}` })) });
-  }
+  await seedMaster();
   console.log("Data awal siap.");
 }
 

@@ -14,7 +14,7 @@ const ENTITY = { KELUAR: "Pengeluaran", PINJAM: "Peminjaman" } as const;
 
 const common = z.object({
   itemId: id("Barang"),
-  /** Bentuknya "idGudang:PERUNTUKAN", sesuai pilihan sumber stok di formulir. */
+  /** Bentuknya "idLokasi:PERUNTUKAN", sesuai pilihan sumber stok di formulir. */
   source: z
     .string({ error: "Pilih sumber stok." })
     .regex(/^\d{1,9}:[A-Z]+$/, "Pilih sumber stok.")
@@ -171,7 +171,7 @@ const returnSchema = z.object({
   conditionAfter: text("Kondisi setelah dikembalikan", 500),
 });
 
-/** Bisa dilakukan bertahap. Barang rusak kembali ke gudang tetapi tidak dihitung tersedia. */
+/** Bisa dilakukan bertahap. Barang rusak kembali ke lokasi tetapi tidak dihitung tersedia. */
 export async function returnLoan(actor: Actor, outgoingId: number, input: unknown) {
   assertCan(actor, "stok.kelola");
   const data = parse(returnSchema, input);
@@ -263,10 +263,13 @@ export async function pendingTasks(actor: Actor) {
     await add("Pengeluaran menunggu persetujuan", "/pengeluaran?status=DIAJUKAN", db.outgoing.count({ where: { kind: "KELUAR", status: "DIAJUKAN" } }));
   }
   if (can(actor, "stok.kelola")) {
-    await add("Donasi siap masuk gudang", "/donasi?status=DISETUJUI", db.donation.count({ where: { status: "DISETUJUI" } }));
+    await add("Donasi siap diterima", "/donasi?status=DISETUJUI", db.donation.count({ where: { status: "DISETUJUI" } }));
     await add("Peminjaman siap diserahkan", "/peminjaman?status=DISETUJUI", db.outgoing.count({ where: { kind: "PINJAM", status: "DISETUJUI" } }));
     await add("Pengeluaran siap diserahkan", "/pengeluaran?status=DISETUJUI", db.outgoing.count({ where: { kind: "KELUAR", status: "DISETUJUI" } }));
     await add("Pinjaman terlambat kembali", "/peminjaman?status=TERLAMBAT", db.outgoing.count({ where: { kind: "PINJAM", ...lateWhere() } }));
+  }
+  if (can(actor, "barang.kelola")) {
+    await add("Unit perlu diperiksa", "/unit", db.stockLot.count({ where: { checkNote: { not: null } } }));
   }
   if (can(actor, "donasi.input")) {
     await add("Donasi Anda perlu diperbaiki", "/donasi?status=DITOLAK", db.donation.count({ where: { status: "DITOLAK", createdById: actor.id } }));

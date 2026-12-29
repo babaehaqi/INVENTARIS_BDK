@@ -1,18 +1,18 @@
 "use client";
 
-import { Boxes, Gift, Handshake, History, LayoutDashboard, Menu, PackageMinus, PackagePlus, Tags, Users, Warehouse, X } from "lucide-react";
+import { Boxes, Gift, Handshake, History, LayoutDashboard, MapPin, Menu, PackageMinus, PackagePlus, Tags, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
-const ICONS = { dashboard: LayoutDashboard, barang: Boxes, kategori: Tags, gudang: Warehouse, pengguna: Users, aktivitas: History, donasi: Gift, penerimaan: PackagePlus, pengeluaran: PackageMinus, peminjaman: Handshake };
+const ICONS = { dashboard: LayoutDashboard, barang: Boxes, klasifikasi: Tags, lokasi: MapPin, pengguna: Users, aktivitas: History, donasi: Gift, penerimaan: PackagePlus, pengeluaran: PackageMinus, peminjaman: Handshake };
 export type NavLink = { href: string; label: string; icon: keyof typeof ICONS };
 
 export function Nav({ links, footer }: { links: NavLink[]; footer: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   return (
-    <aside className="bg-pine-950 text-pine-100 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col">
+    <aside className="bg-pine-950 text-pine-100 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col print:hidden">
       <div className="flex h-16 items-center justify-between px-5">
         <Link href="/" className="text-lg font-bold text-white" onClick={() => setOpen(false)}>Inventaris Yayasan</Link>
         <button type="button" className="-mr-2 grid size-11 place-items-center rounded-lg lg:hidden" aria-expanded={open} aria-controls="menu" aria-label={open ? "Tutup menu" : "Buka menu"} onClick={() => setOpen(!open)}>

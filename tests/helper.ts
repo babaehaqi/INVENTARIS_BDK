@@ -6,6 +6,15 @@ import type { Actor } from "@/lib/permissions";
 export const PASSWORD = "sandi-uji-lokal";
 const hash = hashPassword(PASSWORD);
 
+/** Klasifikasi dengan satu jenis dan satu tipe. */
+export async function seedClass(code: string, name: string) {
+  const c = await db.category.create({
+    data: { code, name, kinds: { create: { number: 1, name: "Umum", types: { create: { number: 1, name: "Umum" } } } } },
+    include: { kinds: { include: { types: true } } },
+  });
+  return { categoryId: c.id, kindId: c.kinds[0].id, typeId: c.kinds[0].types[0].id };
+}
+
 /** Mengosongkan database uji lalu membuat satu akun per peran. */
 export async function reset() {
   const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT DATABASE() AS name`;
@@ -21,6 +30,7 @@ export async function reset() {
   await db.item.deleteMany();
   await db.itemSequence.deleteMany();
   await db.itemType.deleteMany();
+  await db.itemKind.deleteMany();
   await db.category.deleteMany();
   await db.warehouse.deleteMany();
   await db.user.deleteMany();

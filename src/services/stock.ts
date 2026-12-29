@@ -13,16 +13,21 @@ export async function lockItem(tx: Tx, id: number) {
   await tx.$queryRaw`SELECT id FROM Item WHERE id = ${id} FOR UPDATE`;
 }
 
-/** Stok yang boleh dipakai: ada di gudang, kondisi baik, belum kedaluwarsa. */
+/** Stok yang boleh dipakai: ada di lokasi yayasan, kondisi baik, belum kedaluwarsa. */
 export const usable = (): Prisma.StockLotWhereInput => ({
   onHand: { gt: 0 },
   condition: "BAIK",
   OR: [{ expiresAt: null }, { expiresAt: { gte: today() } }],
 });
 
+/** Unit aset yang masih milik yayasan: ada di lokasi atau sedang dipinjam. */
+const ON_LOAN = { outgoing: { status: "DIPINJAM" }, returnedGood: 0, returnedDamaged: 0, lost: 0 } satisfies Prisma.OutgoingLotWhereInput;
+export const BORROWED = { unitCode: { not: null }, outgoingLots: { some: ON_LOAN } } satisfies Prisma.StockLotWhereInput;
+export const OWNED = { unitCode: { not: null }, OR: [{ onHand: { gt: 0 } }, { outgoingLots: { some: ON_LOAN } }] } satisfies Prisma.StockLotWhereInput;
+
 export type StockGroup = { itemId: number; warehouseId: number; allocation: Allocation; usable: number; reserved: number; available: number };
 
-/** Ketersediaan per barang, gudang, dan peruntukan; sudah dikurangi permintaan yang disetujui. */
+/** Ketersediaan per barang, lokasi, dan peruntukan; sudah dikurangi permintaan yang disetujui. */
 export async function availability(client: Client, scope: Scope = {}): Promise<StockGroup[]> {
   const by = ["itemId", "warehouseId", "allocation"] as const;
   const lots = await client.stockLot.groupBy({ by: [...by], where: { ...scope, ...usable() }, _sum: { onHand: true } });
@@ -70,7 +75,7 @@ export async function move(
   });
 }
 
-/** Ringkasan untuk semua peran: hanya angka, tanpa rincian gudang. */
+/** Ringkasan untuk semua peran: hanya angka, tanpa rincian lokasi. */
 export async function stockSummary(actor: Actor, itemId: number) {
   assertCan(actor, "barang.lihat");
   const [groups, onHand, out] = await Promise.all([
@@ -99,7 +104,7 @@ export async function stockDetail(actor: Actor, itemId: number) {
     }),
     db.stockMovement.findMany({
       where: { itemId },
-      include: { user: { select: { name: true } }, lot: { select: { unitCode: true, warehouse: { select: { name: true } } } } },
+      include: { user: { select: { name: true } }, lot: { select: { id: true, unitCode: true, warehouse: { select: { name: true } } } } },
       orderBy: { id: "desc" },
       take: 50,
     }),
@@ -108,7 +113,13 @@ export async function stockDetail(actor: Actor, itemId: number) {
   const current = lots
     .map((lot) => ({ ...lot, outgoingLots: lot.outgoingLots.filter((o) => outstanding(o) > 0) }))
     .filter((lot) => lot.onHand > 0 || lot.outgoingLots.length);
-  return { lots: current, movements };
+  // Unit yang sudah tidak ada di yayasan; datanya tetap bisa dibuka.
+  const gone = await db.stockLot.findMany({
+    where: { itemId, unitCode: { not: null }, NOT: OWNED },
+    select: { id: true, unitCode: true, label: true },
+    orderBy: { assetNumber: "asc" },
+  });
+  return { lots: current, movements, gone };
 }
 
 /** Sumber stok yang masih bisa diminta, untuk formulir pengeluaran dan peminjaman. */
@@ -118,7 +129,7 @@ export async function stockSources(actor: Actor) {
   const [items, warehouses] = await Promise.all([
     db.item.findMany({
       where: { id: { in: groups.map((g) => g.itemId) }, archivedAt: null },
-      select: { id: true, code: true, name: true, unit: true },
+      select: { id: true, name: true, unit: true, type: { select: { name: true } } },
       orderBy: { name: "asc" },
     }),
     db.warehouse.findMany({ select: { id: true, name: true } }),

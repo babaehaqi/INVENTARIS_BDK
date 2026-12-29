@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Field, Select, TextArea } from "@/components/form";
 import { TRACKING_LABEL } from "@/lib/format";
+import { pad } from "@/lib/item-code";
 
 type Defaults = { name: string; tracking: "ASET" | "HABIS_PAKAI"; unit: string; brand: string | null; minStock: number; tracksExpiry: boolean; description: string | null };
 
@@ -27,30 +28,35 @@ export function ItemFields({ item }: { item?: Defaults }) {
   );
 }
 
-type Category = { id: number; code: string; name: string; types: { id: number; number: number; name: string }[] };
+type Numbered = { id: number; number: number; name: string };
+type Category = { id: number; code: string; name: string; kinds: (Numbered & { types: Numbered[] })[] };
 
-export function CodeFields({ categories, year }: { categories: Category[]; year: number }) {
+export function CodeFields({ categories }: { categories: Category[] }) {
   const [categoryId, setCategoryId] = useState("");
+  const [kindId, setKindId] = useState("");
   const [typeId, setTypeId] = useState("");
-  const [entryYear, setYear] = useState(String(year));
   const category = categories.find((c) => String(c.id) === categoryId);
-  const type = category?.types.find((t) => String(t.id) === typeId);
+  const kind = category?.kinds.find((k) => String(k.id) === kindId);
+  const type = kind?.types.find((t) => String(t.id) === typeId);
   return (
     <fieldset className="rounded-lg bg-canvas p-4">
-      <legend className="sr-only">Kode inventaris</legend>
+      <legend className="sr-only">Kode barang</legend>
       <div className="grid gap-5 sm:grid-cols-3">
-        <Select label="Kategori" name="categoryId" value={categoryId} required onChange={(e) => { setCategoryId(e.target.value); setTypeId(""); }}>
-          <option value="">Pilih kategori</option>
+        <Select label="Klasifikasi" name="categoryId" value={categoryId} required onChange={(e) => { setCategoryId(e.target.value); setKindId(""); setTypeId(""); }}>
+          <option value="">Pilih klasifikasi</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
         </Select>
-        <Select label="Tipe" name="typeId" value={typeId} required onChange={(e) => setTypeId(e.target.value)}>
-          <option value="">{category ? "Pilih tipe" : "Pilih kategori dulu"}</option>
-          {category?.types.map((t) => <option key={t.id} value={t.id}>{t.number} · {t.name}</option>)}
+        <Select label="Jenis" name="kindId" value={kindId} required onChange={(e) => { setKindId(e.target.value); setTypeId(""); }}>
+          <option value="">{category ? "Pilih jenis" : "Pilih klasifikasi dulu"}</option>
+          {category?.kinds.map((k) => <option key={k.id} value={k.id}>{pad(k.number)} · {k.name}</option>)}
         </Select>
-        <Field label="Tahun masuk" name="entryYear" type="number" inputMode="numeric" min={1950} max={2100} value={entryYear} onChange={(e) => setYear(e.target.value)} required />
+        <Select label="Tipe" name="typeId" value={typeId} required onChange={(e) => setTypeId(e.target.value)}>
+          <option value="">{kind ? "Pilih tipe" : "Pilih jenis dulu"}</option>
+          {kind?.types.map((t) => <option key={t.id} value={t.id}>{pad(t.number)} · {t.name}</option>)}
+        </Select>
       </div>
       <p className="mt-4 text-sm text-ink-600">
-        Kode: <strong className="text-ink-900">{category?.code ?? "–"}{type?.number ?? "–"}-{entryYear || "–"}-</strong>nomor urut otomatis. Kode tidak bisa diubah setelah disimpan.
+        {category && kind && type && <>Awal kode: <strong className="text-ink-900">{category.code}-{pad(kind.number)}.{pad(type.number)}</strong>. </>}Lokasi, nomor urut, dan tahun ditambahkan untuk tiap unit saat penerimaan. Tipe belum ada? Tambahkan dulu di menu Klasifikasi.
       </p>
     </fieldset>
   );

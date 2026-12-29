@@ -7,23 +7,19 @@ import { changePassword, login, userFromToken } from "@/services/auth";
 import { createItem, getItem, listItems, setItemArchived, updateItem } from "@/services/items";
 import { createCategory, createType, listCategories, saveWarehouse, setCategoryArchived } from "@/services/master";
 import { createUser, listUsers, resetPassword, updateUser } from "@/services/users";
-import { PASSWORD, reset } from "./helper";
+import { PASSWORD, reset, seedClass } from "./helper";
 
 const actors = {} as Record<Role, Actor>;
 let typeId: number;
 let categoryId: number;
+let kindId: number;
 const item = (over = {}) => ({
-  name: "Mobil", tracking: "ASET", unit: "unit", minStock: "0", typeId: String(typeId), entryYear: "2026", ...over,
+  name: "Mobil", tracking: "ASET", unit: "unit", minStock: "0", typeId: String(typeId), ...over,
 });
 
 beforeEach(async () => {
   Object.assign(actors, await reset());
-  const c = await db.category.create({
-    data: { code: "C", name: "Kendaraan", types: { create: { number: 1, name: "Umum" } } },
-    include: { types: true },
-  });
-  categoryId = c.id;
-  typeId = c.types[0].id;
+  ({ categoryId, kindId, typeId } = await seedClass("C", "Kendaraan"));
 });
 afterAll(() => db.$disconnect());
 
@@ -32,9 +28,9 @@ describe("hak akses", () => {
     for (const role of Object.values(Role)) {
       const allowed = role === "INVENTARIS" || role === "SEKRETARIAT";
       const tries = [
-        () => createItem(actors[role], item()),
-        () => saveWarehouse(actors[role], null, { code: `G-${role.slice(0, 6).replace("_", "")}`, name: "G" }),
-        () => createType(actors[role], categoryId, { number: role === "INVENTARIS" ? "8" : "9", name: "T" }),
+        () => createItem(actors[role], item({ name: `Mobil ${role}` })),
+        () => saveWarehouse(actors[role], null, { code: role === "INVENTARIS" ? "8" : "9", name: "G" }),
+        () => createType(actors[role], kindId, { number: role === "INVENTARIS" ? "8" : "9", name: "T" }),
       ];
       for (const run of tries) {
         if (allowed) await run();
@@ -63,9 +59,10 @@ describe("hak akses", () => {
 });
 
 describe("barang", () => {
-  it("memberi kode unik walau disimpan bersamaan", async () => {
-    const made = await Promise.all(Array.from({ length: 8 }, () => createItem(actors.INVENTARIS, item())));
-    expect(made.map((m) => m.code).sort()).toEqual(Array.from({ length: 8 }, (_, i) => `C1-2026-00${i + 1}`));
+  it("menolak barang bernama sama di tipe yang sama walau disimpan bersamaan", async () => {
+    const made = await Promise.allSettled(Array.from({ length: 5 }, () => createItem(actors.INVENTARIS, item())));
+    expect(made.filter((m) => m.status === "fulfilled")).toHaveLength(1);
+    expect(await db.item.count()).toBe(1);
   });
 
   it("mencatat nilai lama dan baru, dengan waktu yang benar", async () => {
@@ -76,7 +73,6 @@ describe("barang", () => {
     expect(logs.map((l) => l.action)).toEqual(["BUAT", "UBAH"]);
     expect(logs[1]).toMatchObject({ userId: actors.SEKRETARIAT.id, changes: { name: ["Mobil", "Mobil dinas"] } });
     expect(Math.abs(Date.now() - logs[1].createdAt.getTime())).toBeLessThan(60_000);
-    expect((await db.item.findUniqueOrThrow({ where: { id: made.id } })).code).toBe(made.code);
   });
 
   it("mengarsipkan tanpa menghapus dan menyembunyikannya dari peran lain", async () => {
@@ -97,7 +93,7 @@ describe("barang", () => {
   });
 });
 
-describe("kategori", () => {
+describe("klasifikasi", () => {
   it("menolak kode kembar dan pengarsipan saat masih dipakai", async () => {
     await expect(createCategory(actors.INVENTARIS, { code: "c", name: "Lain" })).rejects.toMatchObject({
       fields: { code: expect.any(String) },
@@ -106,8 +102,8 @@ describe("kategori", () => {
     await expect(setCategoryArchived(actors.INVENTARIS, categoryId, true)).rejects.toThrow("masih dipakai");
     await setItemArchived(actors.INVENTARIS, made.id, true);
     await setCategoryArchived(actors.INVENTARIS, categoryId, true);
-    await expect(createItem(actors.INVENTARIS, item())).rejects.toThrow("diarsipkan");
-    await expect(setItemArchived(actors.INVENTARIS, made.id, false)).rejects.toThrow("kategorinya");
+    await expect(createItem(actors.INVENTARIS, item({ name: "Bus" }))).rejects.toThrow("diarsipkan");
+    await expect(setItemArchived(actors.INVENTARIS, made.id, false)).rejects.toThrow("klasifikasinya");
   });
 });
 

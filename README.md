@@ -31,7 +31,7 @@ $env:DATABASE_URL="mysql://root@127.0.0.1:3306/inventaris_test"; npm run db:migr
 
 ## Alur stok
 
-- Donasi: relawan menginput, bendahara memverifikasi, inventaris atau sekretariat menerima ke gudang.
+- Donasi: relawan menginput, bendahara memverifikasi, inventaris atau sekretariat mencatat penerimaan.
 - Pengeluaran dan peminjaman: inventaris atau sekretariat mengajukan, pimpinan menyetujui, lalu barang diserahkan.
 - Stok hanya berubah lewat `move()` di `src/services/stock.ts`, yang sekaligus menulis riwayat stok.
 
@@ -46,3 +46,16 @@ Cadangkan database `inventaris` **dan** folder `storage/uploads` (foto dan struk
 - `src/services/`: aturan bisnis; setiap fungsi memeriksa hak akses dan mencatat aktivitas
 - `src/app/`: halaman dan server action
 - `tests/`: tes otomatis
+
+## Kode barang
+
+Format: `D-06.06.01.0019.21` = klasifikasi-jenis.tipe.lokasi.nomor urut.tahun pembelian. Daftar resminya ada di `prisma/klasifikasi.ts`. Nomor urut berlaku untuk semua barang dan tidak pernah dipakai ulang.
+
+Mengisi data awal dari Excel (hanya bisa saat belum ada stok):
+
+```powershell
+npm run impor:yb3 -- "C:/lokasi/Inventaris YB3.xlsx"
+npm run impor:yb3 -- "C:/lokasi/Inventaris YB3.xlsx" --simpan
+```
+
+Perintah pertama hanya memeriksa dan menulis laporan ke `data/impor/`. Folder `data/` tidak ikut ke GitHub.

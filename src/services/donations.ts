@@ -101,7 +101,7 @@ export async function verifyDonation(actor: Actor, id: number, input: unknown) {
   });
 }
 
-/** Donasi selesai setelah setiap barangnya masuk gudang atau dinyatakan tidak diterima. */
+/** Donasi selesai setelah setiap barangnya diterima atau dinyatakan tidak diterima. */
 export async function finishDonationIfDone(tx: Tx, donationId: number) {
   const open = await tx.donationLine.count({ where: { donationId, declinedReason: null, receipt: { is: null } } });
   if (!open) await tx.donation.update({ where: { id: donationId }, data: { status: "SELESAI" } });

@@ -5,6 +5,7 @@ import { updateItemAction } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/form";
 import { CodeTag, PageHeader } from "@/components/ui";
 import { positiveInt } from "@/lib/format";
+import { classCode } from "@/lib/item-code";
 import { requireUser } from "@/lib/session";
 import { getItem } from "@/services/items";
 import { ItemFields } from "../../item-fields";
@@ -20,7 +21,7 @@ export default async function EditItemPage({ params }: PageProps<"/barang/[id]/u
   const { name, tracking, unit, brand, minStock, tracksExpiry, description } = item;
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Ubah barang" note={<CodeTag>{item.code}</CodeTag>} />
+      <PageHeader title="Ubah barang" note={<CodeTag>{classCode(item.type)}</CodeTag>} />
       <div className="panel p-5 sm:p-6">
         <ActionForm action={updateItemAction.bind(null, item.id)}>
           <ItemFields item={{ name, tracking, unit, brand, minStock, tracksExpiry, description }} />

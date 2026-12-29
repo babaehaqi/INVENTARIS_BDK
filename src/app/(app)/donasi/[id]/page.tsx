@@ -38,14 +38,14 @@ export default async function DonationPage({ params }: PageProps<"/donasi/[id]">
                   <strong className="tabular-nums">{l.quantity.toLocaleString("id-ID")} {l.unit}</strong>
                 </div>
                 {l.receipt && (
-                  <p className="mt-2 text-[15px]">Masuk gudang: {l.receipt.quantity.toLocaleString("id-ID")} {l.unit}{" "}
+                  <p className="mt-2 text-[15px]">Sudah diterima: {l.receipt.quantity.toLocaleString("id-ID")} {l.unit}{" "}
                     {can(user, "stok.lihat") && <Link href={`/penerimaan/${l.receipt.id}`} className="font-semibold text-pine-700 underline underline-offset-4">{l.receipt.number}</Link>}
                   </p>
                 )}
                 {l.declinedReason && <p className="mt-2 text-[15px] text-red-700">Tidak diterima: {l.declinedReason}</p>}
                 {receiving && !l.receipt && !l.declinedReason && (
                   <div className="mt-3 space-y-2">
-                    <Link href={`/penerimaan/baru?baris=${l.id}`} className="btn btn-primary">Terima ke gudang</Link>
+                    <Link href={`/penerimaan/baru?baris=${l.id}`} className="btn btn-primary">Catat penerimaan</Link>
                     <details>
                       <summary className="inline-block py-2 text-sm font-semibold text-red-700">Barang tidak diterima</summary>
                       <ActionForm action={declineLineAction.bind(null, l.id)} className="mt-2 space-y-3">

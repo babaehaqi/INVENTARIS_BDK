@@ -13,13 +13,14 @@ import { setWarehouseArchived } from "@/services/master";
 import { cancelOutgoing, createOutgoing, decideOutgoing, handOver, listOutgoing, returnLoan } from "@/services/outgoing";
 import { createReceipt } from "@/services/receipts";
 import { stockDetail, stockSummary } from "@/services/stock";
-import { reset } from "./helper";
+import { reset, seedClass } from "./helper";
 
 let a: Record<Role, Actor>;
 let rice: number;
 let laptop: number;
 let g1: number;
 let uploads: string;
+const YY = todayIso().slice(2, 4);
 const day = (n: number) => todayIso(new Date(Date.now() + n * 86_400_000));
 
 beforeAll(async () => {
@@ -28,11 +29,10 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   a = await reset();
-  const c = await db.category.create({ data: { code: "E", name: "Logistik", types: { create: { number: 1, name: "Umum" } } }, include: { types: true } });
-  const common = { categoryId: c.id, typeId: c.types[0].id, entryYear: 2026 };
-  rice = (await db.item.create({ data: { ...common, code: "E1-2026-001", name: "Beras", tracking: "HABIS_PAKAI", unit: "kg", tracksExpiry: true } })).id;
-  laptop = (await db.item.create({ data: { ...common, code: "E1-2026-002", name: "Laptop", tracking: "ASET", unit: "unit" } })).id;
-  g1 = (await db.warehouse.create({ data: { code: "G1", name: "Gudang 1" } })).id;
+  const { typeId } = await seedClass("E", "Multimedia");
+  rice = (await db.item.create({ data: { typeId, name: "Beras", tracking: "HABIS_PAKAI", unit: "kg", tracksExpiry: true } })).id;
+  laptop = (await db.item.create({ data: { typeId, name: "Laptop", tracking: "ASET", unit: "unit" } })).id;
+  g1 = (await db.warehouse.create({ data: { code: "01", name: "Pusat" } })).id;
 });
 // Setelah setiap skenario, buku besar harus cocok dengan stok fisik.
 afterEach(async () => {
@@ -138,7 +138,7 @@ describe("penerimaan", () => {
     await createReceipt(a.INVENTARIS, receipt({ itemId: String(laptop), quantity: "2", expiresAt: "", serials: "SN1\nSN2" }));
     await createReceipt(a.INVENTARIS, receipt({ itemId: String(laptop), quantity: "1", expiresAt: "" }));
     expect((await db.stockLot.findMany({ orderBy: { id: "asc" } })).map((l) => [l.unitCode, l.serialNumber])).toEqual([
-      ["E1-2026-002/01", "SN1"], ["E1-2026-002/02", "SN2"], ["E1-2026-002/03", null],
+      [`E-01.01.01.0001.${YY}`, "SN1"], [`E-01.01.01.0002.${YY}`, "SN2"], [`E-01.01.01.0003.${YY}`, null],
     ]);
     await expect(createReceipt(a.INVENTARIS, receipt({ itemId: String(laptop), quantity: "1", expiresAt: "", serials: "SN1" }))).rejects.toThrow("sudah terdaftar");
     expect((await summary(laptop)).total).toBe(3);
@@ -207,7 +207,7 @@ describe("peminjaman", () => {
     await expect(back(x.id, {})).rejects.toThrow("Isi jumlah");
     await back(x.id, { damaged: "1" });
     expect(await summary(laptop)).toMatchObject({ total: 3, borrowed: 1, available: 1, unusable: 1 });
-    const shown = async () => (await stockDetail(a.ADMIN, laptop)).lots.map((l) => [l.unitCode?.slice(-2), l.outgoingLots.length]);
+    const shown = async () => (await stockDetail(a.ADMIN, laptop)).lots.map((l) => [l.unitCode?.slice(-5, -3), l.outgoingLots.length]);
     expect(await shown()).toEqual([["01", 0], ["02", 1], ["03", 0]]);
     await back(y.id, { lost: "1" });
     expect(await shown()).toEqual([["01", 0], ["03", 0]]);

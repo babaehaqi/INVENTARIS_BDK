@@ -4,10 +4,12 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { AppError, parse, uniqueOr } from "@/lib/errors";
 import { documentNumber, nextNumber, today } from "@/lib/numbering";
+import { ASSET_SEQUENCE, unitCode } from "@/lib/item-code";
 import { assertCan, type Actor } from "@/lib/permissions";
 import { finishDonationIfDone, lockDonation } from "./donations";
 import { date, id, optionalDate, optionalText, quantity } from "./fields";
 import { withUploads, type Uploads } from "./files";
+import { WITH_CLASS } from "./items";
 import { lockItem, move } from "./stock";
 
 const PAGE_SIZE = 20;
@@ -15,12 +17,14 @@ const MAX_UNITS = 100;
 
 const base = z.object({
   itemId: id("Barang"),
-  warehouseId: id("Gudang"),
+  warehouseId: id("Lokasi"),
   quantity,
   allocation: z.enum(Allocation, { error: "Pilih peruntukan." }),
   condition: z.enum(Condition, { error: "Pilih kondisi." }),
   receivedAt: date("Tanggal penerimaan").refine((d) => d <= today(), "Tanggal penerimaan tidak boleh di masa depan."),
   expiresAt: optionalDate("Tanggal kedaluwarsa"),
+  purchaseYear: z.string().optional().transform((v) => v?.trim() || null).pipe(z.string().regex(/^(19[5-9]\d|20\d\d)$/, "Tahun pembelian tidak valid.").transform(Number).nullable()),
+  price: z.string().optional().transform((v) => v?.replace(/[.\s]/g, "") || null).pipe(z.string().regex(/^\d{1,15}$/, "Harga harus berupa angka.").nullable()),
   serials: z.string().max(12_000).optional().transform((v) => (v ?? "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)),
   note: optionalText("Keterangan", 1000),
 });
@@ -37,7 +41,7 @@ const fail = (field: string, message: string): never => {
 export async function createReceipt(actor: Actor, input: unknown, uploads: Uploads = {}, donationLineId?: number) {
   assertCan(actor, "stok.kelola");
   const data = donationLineId ? { ...parse(base, input), source: "DONASI" as const, sourceName: null } : parse(direct, input);
-  const { serials, ...fields } = data;
+  const { serials, price, ...fields } = data;
   const found = donationLineId ? await db.donationLine.findUnique({ where: { id: donationLineId } }) : null;
   if (donationLineId && !found) throw new AppError("Barang donasi tidak ditemukan.");
 
@@ -58,14 +62,15 @@ export async function createReceipt(actor: Actor, input: unknown, uploads: Uploa
           }
           await lockItem(tx, fields.itemId);
           await tx.$queryRaw`SELECT id FROM Warehouse WHERE id = ${fields.warehouseId} FOR SHARE`;
-          const item = await tx.item.findUnique({ where: { id: fields.itemId } });
+          const item = await tx.item.findUnique({ where: { id: fields.itemId }, include: WITH_CLASS });
           const warehouse = await tx.warehouse.findUnique({ where: { id: fields.warehouseId } });
           if (!item || item.archivedAt) return fail("itemId", "Pilih barang yang aktif.");
-          if (!warehouse || warehouse.archivedAt) return fail("warehouseId", "Pilih gudang yang aktif.");
+          if (!warehouse || warehouse.archivedAt) return fail("warehouseId", "Pilih lokasi yang aktif.");
           if (item.tracksExpiry && !fields.expiresAt) fail("expiresAt", "Barang ini wajib memiliki tanggal kedaluwarsa.");
 
           const asset = item.tracking === "ASET";
           if (asset && fields.quantity > MAX_UNITS) fail("quantity", `Maksimal ${MAX_UNITS} unit aset per penerimaan.`);
+          const year = fields.purchaseYear ?? fields.receivedAt.getUTCFullYear();
           if (!asset && serials.length) fail("serials", "Nomor seri hanya untuk aset.");
           if (serials.length > fields.quantity) fail("serials", "Nomor seri lebih banyak daripada jumlah unit.");
           if (serials.some((s) => s.length > 100)) fail("serials", "Nomor seri maksimal 100 karakter.");
@@ -73,7 +78,7 @@ export async function createReceipt(actor: Actor, input: unknown, uploads: Uploa
 
           const number = await documentNumber(tx, "PN");
           const receipt = await tx.receipt.create({
-            data: { ...fields, sourceName, number, donationLineId: found?.id, createdById: actor.id, attachments: { create: files } },
+            data: { ...fields, purchaseYear: asset ? year : null, sourceName, number, donationLineId: found?.id, createdById: actor.id, attachments: { create: files } },
           });
           const lot = {
             itemId: item.id,
@@ -86,9 +91,11 @@ export async function createReceipt(actor: Actor, input: unknown, uploads: Uploa
           };
           const reason = `Penerimaan ${number}`;
           for (let i = 0; i < (asset ? fields.quantity : 1); i++) {
-            const unit = asset
-              ? { unitCode: `${item.code}/${String(await nextNumber(tx, `U-${item.id}`)).padStart(2, "0")}`, serialNumber: serials[i] ?? null }
-              : {};
+            let unit = {};
+            if (asset) {
+              const assetNumber = await nextNumber(tx, ASSET_SEQUENCE);
+              unit = { assetNumber, price, serialNumber: serials[i] ?? null, unitCode: unitCode({ type: item.type, location: warehouse.code, assetNumber, year }) };
+            }
             await move(tx, actor, await tx.stockLot.create({ data: { ...lot, ...unit } }), "MASUK", asset ? 1 : fields.quantity, reason);
           }
           if (found) await finishDonationIfDone(tx, found.donationId);

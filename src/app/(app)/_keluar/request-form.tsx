@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { createOutgoingAction } from "@/app/actions";
 import { ActionForm, Field, Select, Submit, TextArea } from "@/components/form";
+import { ItemPicker } from "@/components/item-picker";
 import { ALLOCATION_LABEL } from "@/lib/format";
 
-type Item = { id: number; code: string; name: string; unit: string; sources: { warehouseId: number; warehouse: string; allocation: keyof typeof ALLOCATION_LABEL; available: number }[] };
+type Item = { id: number; name: string; type: { name: string }; unit: string; sources: { warehouseId: number; warehouse: string; allocation: keyof typeof ALLOCATION_LABEL; available: number }[] };
 
 export function RequestForm({ loan, items, today }: { loan: boolean; items: Item[]; today: string }) {
   const [itemId, setItemId] = useState("");
@@ -16,10 +17,8 @@ export function RequestForm({ loan, items, today }: { loan: boolean; items: Item
   const chosen = item?.sources.find((s) => `${s.warehouseId}:${s.allocation}` === source);
   return (
     <ActionForm action={createOutgoingAction.bind(null, loan)}>
+      <ItemPicker items={items} value={itemId} onChange={(id) => { setItemId(id); setSource(""); }} />
       <div className="grid gap-5 sm:grid-cols-2">
-        <Select label="Barang" name="itemId" value={itemId} required onChange={(e) => { setItemId(e.target.value); setSource(""); }}>
-          <option value="">Pilih barang</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name} · {i.code}</option>)}
-        </Select>
         <Select label="Ambil dari" name="source" value={source} required onChange={(e) => setSource(e.target.value)}>
           <option value="">{item ? "Pilih sumber stok" : "Pilih barang dulu"}</option>
           {item?.sources.map((s) => <option key={`${s.warehouseId}:${s.allocation}`} value={`${s.warehouseId}:${s.allocation}`}>{s.warehouse} · {ALLOCATION_LABEL[s.allocation]} · {s.available} {item.unit}</option>)}

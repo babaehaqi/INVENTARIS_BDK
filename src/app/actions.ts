@@ -12,6 +12,7 @@ import * as items from "@/services/items";
 import * as master from "@/services/master";
 import * as outgoing from "@/services/outgoing";
 import * as receipts from "@/services/receipts";
+import * as units from "@/services/units";
 import * as users from "@/services/users";
 
 const read = (form: FormData) => Object.fromEntries(form);
@@ -96,7 +97,7 @@ export async function archiveItemAction(id: number, archived: boolean, _: FormSt
 
 export async function createCategoryAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  return run(() => master.createCategory(user, read(form)), "Kategori ditambahkan.");
+  return run(() => master.createCategory(user, read(form)), "Klasifikasi ditambahkan.");
 }
 
 export async function updateCategoryAction(id: number, _: FormState, form: FormData): Promise<FormState> {
@@ -106,17 +107,37 @@ export async function updateCategoryAction(id: number, _: FormState, form: FormD
 
 export async function archiveCategoryAction(id: number, archived: boolean, _: FormState): Promise<FormState> {
   const user = await requireUser();
-  return run(() => master.setCategoryArchived(user, safeId(id), archived === true), archived ? "Kategori diarsipkan." : "Kategori dipulihkan.");
+  return run(() => master.setCategoryArchived(user, safeId(id), archived === true), archived ? "Klasifikasi diarsipkan." : "Klasifikasi dipulihkan.");
 }
 
-export async function createTypeAction(categoryId: number, _: FormState, form: FormData): Promise<FormState> {
+export async function createKindAction(categoryId: number, _: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  return run(() => master.createType(user, safeId(categoryId), read(form)), "Tipe ditambahkan.");
+  return run(() => master.createKind(user, safeId(categoryId), read(form)), "Jenis ditambahkan.");
+}
+
+export async function renameKindAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => master.renameKind(user, safeId(id), read(form)));
+}
+
+export async function createTypeAction(kindId: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => master.createType(user, safeId(kindId), read(form)), "Tipe ditambahkan.");
 }
 
 export async function renameTypeAction(id: number, _: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   return run(() => master.renameType(user, safeId(id), read(form)));
+}
+
+export async function updateUnitAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => units.updateUnit(user, safeId(id), read(form)));
+}
+
+export async function resolveUnitAction(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  return run(() => units.resolveUnit(user, safeId(id), read(form)), "Unit selesai diperiksa.");
 }
 
 export async function saveWarehouseAction(id: number | null, _: FormState, form: FormData): Promise<FormState> {
@@ -126,7 +147,7 @@ export async function saveWarehouseAction(id: number | null, _: FormState, form:
 
 export async function archiveWarehouseAction(id: number, archived: boolean, _: FormState): Promise<FormState> {
   const user = await requireUser();
-  return run(() => master.setWarehouseArchived(user, safeId(id), archived === true), archived ? "Gudang diarsipkan." : "Gudang dipulihkan.");
+  return run(() => master.setWarehouseArchived(user, safeId(id), archived === true), archived ? "Lokasi diarsipkan." : "Lokasi dipulihkan.");
 }
 
 export async function createUserAction(_: FormState, form: FormData): Promise<FormState> {

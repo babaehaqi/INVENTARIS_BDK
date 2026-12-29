@@ -17,7 +17,7 @@ export default async function NewItemPage() {
       <PageHeader title="Tambah barang" />
       <div className="panel p-5 sm:p-6">
         <ActionForm action={createItemAction}>
-          <CodeFields categories={categories} year={new Date().getFullYear()} />
+          <CodeFields categories={categories} />
           <ItemFields />
           <div className="flex gap-2"><Submit>Simpan barang</Submit><Link href="/barang" className="btn btn-quiet">Batal</Link></div>
         </ActionForm>

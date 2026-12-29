@@ -64,21 +64,34 @@ model Category {
   archivedAt  DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
-  types       ItemType[]
-  items       Item[]
+  kinds       ItemKind[]
 }
 
-model ItemType {
-  id         Int      @id @default(autoincrement())
+/// Jenis, dua digit pertama kode: D-06 adalah Perlengkapan Kantor.
+model ItemKind {
+  id         Int        @id @default(autoincrement())
   categoryId Int
   number     Int
-  name       String   @db.VarChar(100)
-  category   Category @relation(fields: [categoryId], references: [id])
-  items      Item[]
+  name       String     @db.VarChar(100)
+  category   Category   @relation(fields: [categoryId], references: [id])
+  types      ItemType[]
 
   @@unique([categoryId, number])
 }
 
+/// Tipe, dua digit kedua kode: D-06.06 adalah Kasur.
+model ItemType {
+  id     Int      @id @default(autoincrement())
+  kindId Int
+  number Int
+  name   String   @db.VarChar(100)
+  kind   ItemKind @relation(fields: [kindId], references: [id])
+  items  Item[]
+
+  @@unique([kindId, number])
+}
+
+/// Lokasi yayasan. Kodenya (01, 02) menjadi bagian dari kode barang.
 model Warehouse {
   id         Int        @id @default(autoincrement())
   code       String     @unique @db.VarChar(10)
@@ -92,14 +105,11 @@ model Warehouse {
   outgoings  Outgoing[]
 }
 
+/// Kelompok barang bernama sama. Tiap unit aset (StockLot) punya kode sendiri.
 model Item {
   id           Int             @id @default(autoincrement())
-  /// Contoh: C1-2026-001. Tidak berubah karena tercetak di label.
-  code         String          @unique @db.VarChar(20)
   name         String          @db.VarChar(150)
-  categoryId   Int
   typeId       Int
-  entryYear    Int
   tracking     Tracking
   unit         String          @db.VarChar(30)
   brand        String?         @db.VarChar(100)
@@ -109,13 +119,13 @@ model Item {
   archivedAt   DateTime?
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
-  category     Category        @relation(fields: [categoryId], references: [id])
   type         ItemType        @relation(fields: [typeId], references: [id])
   receipts     Receipt[]
   lots         StockLot[]
   movements    StockMovement[]
   outgoings    Outgoing[]
 
+  @@unique([typeId, name])
   @@index([name])
 }
 
@@ -217,6 +227,7 @@ model Receipt {
   condition      Condition
   receivedAt     DateTime      @db.Date
   expiresAt      DateTime?     @db.Date
+  purchaseYear   Int?
   note           String?       @db.VarChar(1000)
   createdById    Int
   createdAt      DateTime      @default(now())
@@ -241,8 +252,19 @@ model StockLot {
   expiresAt    DateTime?       @db.Date
   /// Jumlah yang secara fisik ada di gudang (tidak termasuk yang dipinjam).
   onHand       Int
+  /// Contoh: D-06.06.01.0019.21. Tetap sama walau barang dipindah.
   unitCode     String?         @unique @db.VarChar(30)
+  /// Nomor urut di dalam kode. Data lama memiliki dua nomor ganda, jadi tidak unik.
+  assetNumber  Int?
+  /// Nama khusus unit, jika berbeda dari nama barangnya.
+  label        String?         @db.VarChar(150)
   serialNumber String?         @db.VarChar(100)
+  price        Decimal?        @db.Decimal(15, 0)
+  note         String?         @db.VarChar(500)
+  /// Kode sebelumnya, tetap bisa dicari karena mungkin tertempel di barang.
+  oldCode      String?         @db.VarChar(40)
+  /// Terisi jika data unit ini masih perlu dipastikan petugas.
+  checkNote    String?         @db.VarChar(500)
   createdAt    DateTime        @default(now())
   item         Item            @relation(fields: [itemId], references: [id])
   warehouse    Warehouse       @relation(fields: [warehouseId], references: [id])
@@ -253,6 +275,7 @@ model StockLot {
   @@unique([itemId, serialNumber])
   @@index([itemId, warehouseId, allocation])
   @@index([expiresAt])
+  @@index([oldCode])
 }
 
 enum MovementType {

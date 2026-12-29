@@ -90,7 +90,8 @@ const ACTION: Record<string, string> = {
 };
 const FIELD: Record<string, string> = {
   name: "Nama", description: "Keterangan", code: "Kode", number: "Nomor", address: "Alamat", unit: "Satuan", brand: "Merek",
-  minStock: "Batas stok menipis", tracksExpiry: "Kedaluwarsa", tracking: "Pencatatan", role: "Peran", email: "Email", active: "Aktif",
+  minStock: "Batas stok menipis", tracksExpiry: "Kedaluwarsa", tracking: "Pencatatan", label: "Nama unit", serialNumber: "Nomor seri", price: "Harga", note: "Catatan", unitCode: "Kode", checkNote: "Perlu diperiksa",
+  role: "Peran", email: "Email", active: "Aktif",
 };
 const show = (v: unknown) => (v === null || v === "" ? "kosong" : v === true ? "ya" : v === false ? "tidak" : String(v));
 

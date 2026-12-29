@@ -5,6 +5,7 @@ import { archiveItemAction } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/form";
 import { ActivityList, CodeTag, PageHeader } from "@/components/ui";
 import { formatDateTime, positiveInt, TRACKING_LABEL } from "@/lib/format";
+import { classCode, pad } from "@/lib/item-code";
 import { can } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { entityHistory } from "@/services/activity";
@@ -30,9 +31,9 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
     ["Total milik yayasan", stock.total],
   ] as const;
   const rows = [
-    ["Kategori", `${item.category.code} · ${item.category.name}`],
-    ["Tipe", `${item.type.number} · ${item.type.name}`],
-    ["Tahun masuk", item.entryYear],
+    ["Klasifikasi", `${item.type.kind.category.code} · ${item.type.kind.category.name}`],
+    ["Jenis", `${pad(item.type.kind.number)} · ${item.type.kind.name}`],
+    ["Tipe", `${pad(item.type.number)} · ${item.type.name}`],
     ["Pencatatan", TRACKING_LABEL[item.tracking]],
     ["Satuan", item.unit],
     ["Merek", item.brand ?? "–"],
@@ -42,8 +43,9 @@ export default async function ItemPage({ params }: PageProps<"/barang/[id]">) {
   ];
   return (
     <>
-      <PageHeader title={item.name} note={<CodeTag>{item.code}</CodeTag>}>
+      <PageHeader title={item.name} note={<CodeTag>{classCode(item.type)}</CodeTag>}>
         <Link href="/barang" className="btn btn-quiet">Semua barang</Link>
+        {item.tracking === "ASET" && stock.total > 0 && can(user, "stok.lihat") && <Link href={`/label?barang=${item.id}`} className="btn btn-quiet">Cetak label</Link>}
         {manage && !item.archivedAt && <Link href={`/barang/${item.id}/ubah`} className="btn btn-primary">Ubah</Link>}
       </PageHeader>
       {item.archivedAt && <p className="mb-4 rounded-lg border border-tag-300 bg-tag-50 px-4 py-3">Barang ini diarsipkan pada {formatDateTime(item.archivedAt)}.</p>}
